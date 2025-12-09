@@ -1,0 +1,54 @@
+﻿from ir import IRInstr
+def generate_python(ir):
+    lines = []
+    lines.append('from runtime import Runtime')
+    lines.append('rt = Runtime()')
+    for instr in ir:
+        if instr.op == 'LOAD_CONST':
+            t, val = instr.args
+            lines.append(f"{t} = {repr(val)}")
+        elif instr.op == 'BINOP':
+            t, op, l, r = instr.args
+            if op == '+': lines.append(f"{t} = {l} + {r}")
+            elif op == '-': lines.append(f"{t} = {l} - {r}")
+            elif op == '*': lines.append(f"{t} = {l} * {r}")
+            elif op == '/': lines.append(f"{t} = {l} / {r}")
+            elif op == '==': lines.append(f"{t} = 1.0 if {l} == {r} else 0.0")
+            else: lines.append(f"# unsupported op {op}")
+        elif instr.op == 'CALL':
+            t, name, args = instr.args
+            # map calls to runtime
+            if name in ('square','circle','rectangle'):
+                if name=='square':
+                    # take first arg as side
+                    lines.append(f"{t} = rt.create_square({', '.join(args)})")
+                elif name=='circle':
+                    lines.append(f"{t} = rt.create_circle({', '.join(args)})")
+                elif name=='rectangle':
+                    lines.append(f"{t} = rt.create_rectangle({', '.join(args)})")
+            elif name in ('move','resize','rotate'):
+                lines.append(f"rt.{name}({', '.join(args)})")
+                lines.append(f"{t} = None")
+            else:
+                # user function or unknown: call by name if exists
+                lines.append(f"{t} = None  # call {name} not lowered to runtime") 
+        elif instr.op == 'MOV':
+            dst, src = instr.args
+            lines.append(f"{dst} = {src}")
+        elif instr.op == 'FUNC':
+            # functions not fully supported in codegen; we ignore for runtime demo
+            lines.append(f"# function {instr.args[0]} start")
+        elif instr.op == 'ENDFUNC':
+            lines.append(f"# function {instr.args[0]} end")
+        elif instr.op == 'LABEL':
+            lines.append(f"# label {instr.args[0]}")
+        elif instr.op == 'JZ':
+            cond, lbl = instr.args
+            lines.append(f"if not {cond}: pass  # jz to {lbl} (lowering placeholder)")
+        elif instr.op == 'JMP':
+            lines.append(f"# jmp {instr.args[0]}")
+        else:
+            lines.append(f"# unhandled IR: {instr.op} {instr.args}")
+    lines.append('rt.render("output.png")')
+    return '\n'.join(lines)
+
